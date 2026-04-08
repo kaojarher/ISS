@@ -1,0 +1,700 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Globus 航天定位器 | 即時晝夜同步 | 4K 衛星地球</title>
+    <style>
+        body {
+            margin: 0;
+            overflow: hidden;
+            font-family: 'Segoe UI', 'Poppins', 'Orbitron', 'Microsoft YaHei', monospace;
+            color: #00f3ff;
+        }
+
+        /* 主資訊面板 - 科幻玻璃風格 */
+        .info-panel {
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+            right: 20px;
+            background: rgba(0, 5, 20, 0.85);
+            backdrop-filter: blur(16px);
+            border-radius: 28px;
+            border: 1px solid rgba(0, 255, 255, 0.6);
+            padding: 18px 22px;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
+            z-index: 20;
+            pointer-events: none;
+            transition: all 0.3s ease;
+        }
+
+        @media (min-width: 768px) {
+            .info-panel {
+                bottom: 30px;
+                left: 30px;
+                right: auto;
+                width: 380px;
+                backdrop-filter: blur(16px);
+                background: rgba(0, 8, 20, 0.88);
+            }
+        }
+
+        .panel-header {
+            font-size: 1.25rem;
+            font-weight: 600;
+            letter-spacing: 2px;
+            margin-bottom: 12px;
+            display: flex;
+            align-items: baseline;
+            justify-content: space-between;
+            border-bottom: 1px solid rgba(0, 255, 255, 0.5);
+            padding-bottom: 8px;
+            font-family: 'Orbitron', monospace;
+        }
+
+        .panel-header h3 {
+            margin: 0;
+            font-size: 1.2rem;
+            font-weight: 500;
+        }
+
+        .live-badge {
+            font-size: 0.7rem;
+            background: #ff3366;
+            color: white;
+            padding: 2px 10px;
+            border-radius: 20px;
+            animation: pulseRed 1.5s infinite;
+        }
+
+        @keyframes pulseRed {
+            0% { opacity: 0.6; box-shadow: 0 0 0px #ff3366; }
+            100% { opacity: 1; box-shadow: 0 0 6px #ff3366; }
+        }
+
+        .coord-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px 18px;
+            margin-top: 12px;
+        }
+
+        .coord-item {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .coord-label {
+            font-size: 0.7rem;
+            text-transform: uppercase;
+            letter-spacing: 1.5px;
+            opacity: 0.7;
+            margin-bottom: 4px;
+        }
+
+        .coord-value {
+            font-size: 1.25rem;
+            font-weight: 600;
+            font-family: 'Orbitron', monospace;
+            text-shadow: 0 0 5px #00aaff;
+            word-break: break-word;
+        }
+
+        .status-row {
+            margin-top: 16px;
+            background: rgba(0, 20, 40, 0.6);
+            border-radius: 16px;
+            padding: 10px 12px;
+            display: flex;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 8px;
+            font-size: 0.75rem;
+            border-left: 3px solid #0ff;
+        }
+
+        .status-item {
+            display: flex;
+            gap: 8px;
+            align-items: baseline;
+        }
+
+        .status-label {
+            opacity: 0.7;
+        }
+
+        .status-value {
+            font-weight: bold;
+            color: #fff;
+        }
+
+        .signal-strength {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .brand {
+            position: absolute;
+            top: 18px;
+            right: 18px;
+            z-index: 20;
+            background: rgba(0, 0, 0, 0.55);
+            backdrop-filter: blur(10px);
+            padding: 8px 18px;
+            border-radius: 40px;
+            font-size: 0.85rem;
+            font-weight: bold;
+            letter-spacing: 2px;
+            border: 1px solid rgba(0, 255, 255, 0.7);
+            pointer-events: none;
+            font-family: 'Orbitron', monospace;
+        }
+
+        .controls-hint {
+            position: absolute;
+            bottom: 20px;
+            right: 20px;
+            background: rgba(0, 0, 0, 0.45);
+            border-radius: 20px;
+            padding: 5px 12px;
+            font-size: 0.65rem;
+            font-family: monospace;
+            color: #ccc;
+            pointer-events: none;
+            z-index: 20;
+            backdrop-filter: blur(4px);
+        }
+
+        .loading-tip {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(0,0,0,0.8);
+            color: #0ff;
+            padding: 12px 24px;
+            border-radius: 40px;
+            font-family: monospace;
+            z-index: 100;
+            pointer-events: none;
+            backdrop-filter: blur(12px);
+            font-size: 0.9rem;
+            border: 1px solid #0ff;
+            white-space: nowrap;
+            font-weight: bold;
+        }
+
+        .sun-status {
+            margin-top: 8px;
+            font-size: 0.7rem;
+            text-align: center;
+            background: rgba(0,0,0,0.5);
+            border-radius: 12px;
+            padding: 4px;
+        }
+
+        @media (max-width: 600px) {
+            .coord-value {
+                font-size: 0.95rem;
+            }
+            .panel-header h3 {
+                font-size: 1rem;
+            }
+            .info-panel {
+                padding: 12px 16px;
+            }
+            .loading-tip {
+                font-size: 0.7rem;
+                white-space: normal;
+                width: 80%;
+                text-align: center;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="brand">
+        🛰️ GLOBUS 航天定位器 | 即時晝夜同步
+    </div>
+    <div class="info-panel">
+        <div class="panel-header">
+            <h3>📍 定位數據 · 低軌道飛行器</h3>
+            <div class="live-badge">LIVE</div>
+        </div>
+        <div class="coord-grid">
+            <div class="coord-item">
+                <div class="coord-label">經度 (Longitude)</div>
+                <div class="coord-value" id="longitude">--°</div>
+            </div>
+            <div class="coord-item">
+                <div class="coord-label">緯度 (Latitude)</div>
+                <div class="coord-value" id="latitude">--°</div>
+            </div>
+            <div class="coord-item">
+                <div class="coord-label">當前高度</div>
+                <div class="coord-value" id="altitude">408 km</div>
+            </div>
+            <div class="coord-item">
+                <div class="coord-label">飛行速度</div>
+                <div class="coord-value" id="speed">7.67 km/s</div>
+            </div>
+        </div>
+        <div class="status-row">
+            <div class="status-item">
+                <span class="status-label">🚀 航天器</span>
+                <span class="status-value">Globus-X7</span>
+            </div>
+            <div class="status-item signal-strength">
+                <span class="status-label">📡 訊號強度</span>
+                <span class="status-value" id="signal">98%</span>
+                <div class="signal-bar"></div>
+            </div>
+            <div class="status-item">
+                <span class="status-label">🛰️ 定位誤差</span>
+                <span class="status-value">&lt; 0.02 m</span>
+            </div>
+            <div class="status-item">
+                <span class="status-label">⏱️ 任務時間 (UTC+8)</span>
+                <span class="status-value" id="utcTime">--:--:--</span>
+            </div>
+        </div>
+        <div class="sun-status" id="sunStatus">🌞 光照方向即時同步中...</div>
+    </div>
+    <div class="controls-hint">
+        🖱️ 滑鼠拖曳旋轉視角 | 右鍵平移 | 滾輪縮放
+    </div>
+    <div id="loadingMsg" class="loading-tip">🌍 載入 4K 超高解析度衛星地圖中，請稍候...</div>
+
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://unpkg.com/three@0.128.0/build/three.module.js",
+                "three/addons/": "https://unpkg.com/three@0.128.0/examples/jsm/"
+            }
+        }
+    </script>
+
+    <script type="module">
+        import * as THREE from 'three';
+        import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+        import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
+
+        // --- 初始化場景、相機、渲染器 ---
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x010118);
+        scene.fog = new THREE.FogExp2(0x010118, 0.0004);
+
+        const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 1000);
+        camera.position.set(3, 1.2, 12);
+        camera.lookAt(0, 0, 0);
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(window.devicePixelRatio);
+        renderer.shadowMap.enabled = true;
+        document.body.appendChild(renderer.domElement);
+
+        // CSS2渲染文字標籤
+        const labelRenderer = new CSS2DRenderer();
+        labelRenderer.setSize(window.innerWidth, window.innerHeight);
+        labelRenderer.domElement.style.position = 'absolute';
+        labelRenderer.domElement.style.top = '0px';
+        labelRenderer.domElement.style.left = '0px';
+        labelRenderer.domElement.style.pointerEvents = 'none';
+        document.body.appendChild(labelRenderer.domElement);
+
+        // --- 控制器 ---
+        const controls = new OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.05;
+        controls.rotateSpeed = 1.0;
+        controls.zoomSpeed = 1.2;
+        controls.panSpeed = 0.8;
+        controls.enableZoom = true;
+        controls.enablePan = true;
+        controls.autoRotate = false;
+        controls.target.set(0, 0, 0);
+
+        // ========= 光照系統：根據當前 UTC+8 時間動態設定太陽方向 =========
+        // 環境光 (夜晚側不至於完全黑暗，但保持明顯對比)
+        const ambientLight = new THREE.AmbientLight(0x22223b, 0.45);
+        scene.add(ambientLight);
+        
+        // 主光源 (方向光，模擬太陽)
+        const mainLight = new THREE.DirectionalLight(0xfff5e6, 1.6);
+        mainLight.castShadow = true;
+        mainLight.receiveShadow = false;
+        mainLight.shadow.mapSize.width = 1024;
+        mainLight.shadow.mapSize.height = 1024;
+        scene.add(mainLight);
+        
+        // 輔助背光 (稍微補亮夜面細節)
+        const backLight = new THREE.DirectionalLight(0x6688aa, 0.18);
+        backLight.position.set(2, -1, -3);
+        scene.add(backLight);
+        
+        // 一個微弱的暖色填充光
+        const fillLight = new THREE.PointLight(0x885522, 0.12);
+        fillLight.position.set(1, 0, -4);
+        scene.add(fillLight);
+        
+        // 半球光增加環境層次
+        const hemiLight = new THREE.HemisphereLight(0x88aaff, 0x332211, 0.35);
+        scene.add(hemiLight);
+        
+        // 根據 UTC+8 時間計算太陽方向 (直射點經度)
+        // 原理：正午12:00 (UTC+8) 時，太陽直射當地經線 (東經120°)，光源應從該經線方向照射
+        // 太陽時角 = (當前小時數 - 12) * 15° (每小時15度)
+        // 光源位置在距離地心 radius 處，方向指向地心，因此光源位置向量應與直射點方向相反
+        function updateSunDirection() {
+            // 獲取當前 UTC+8 時間 (小時+分鐘)
+            const now = new Date();
+            // 轉為 UTC+8 毫秒數
+            const utc8Time = new Date(now.getTime() + (8 * 60 * 60 * 1000));
+            const hours = utc8Time.getUTCHours();
+            const minutes = utc8Time.getUTCMinutes();
+            const seconds = utc8Time.getUTCSeconds();
+            const totalHours = hours + minutes / 60 + seconds / 3600;
+            
+            // 太陽直射點經度 (以本初子午線為0°，東經為正)
+            // 正午12:00時，太陽直射點經度 = 120°E (因為 UTC+8 基準)
+            // 計算偏移：每小時偏移 15°，公式：直射經度 = 120° + (totalHours - 12) * 15
+            let sunLongitude = 120 + (totalHours - 12) * 15;
+            // 標準化到 -180 到 180
+            if (sunLongitude > 180) sunLongitude -= 360;
+            if (sunLongitude < -180) sunLongitude += 360;
+            
+            // 將經度轉為弧度，緯度設為 0 (赤道附近，簡化，真實太陽赤緯會有變化但為了視覺效果足夠)
+            const lonRad = sunLongitude * Math.PI / 180;
+            // 光源方向向量 (從光源指向地心，因此光源位置在直射點的反方向)
+            // 光源距離地心距離
+            const lightDistance = 12;
+            // 直射點單位向量 (從地心指向直射點)
+            const targetDir = new THREE.Vector3(Math.cos(lonRad), 0, Math.sin(lonRad));
+            // 光源位置 = 地心 - targetDir * distance (即從反方向照射)
+            const lightPos = targetDir.clone().multiplyScalar(-lightDistance);
+            mainLight.position.copy(lightPos);
+            
+            // 微調光源強度，根據太陽高度角？簡化：固定強度但可根據時間微調亮度
+            // 夜間時主光源強度降低，但由於方向光照射另一側，不影響視覺，保持即可
+            
+            // 更新界面提示
+            const sunStatusDiv = document.getElementById('sunStatus');
+            const isDayAsia = (sunLongitude > 30 && sunLongitude < 210); // 粗略亞洲區域白天與否
+            const timeStr = `${hours.toString().padStart(2,'0')}:${minutes.toString().padStart(2,'0')}:${seconds.toString().padStart(2,'0')}`;
+            sunStatusDiv.innerHTML = `☀️ 太陽直射經度: ${sunLongitude.toFixed(1)}°  |  UTC+8: ${timeStr}  |  ${isDayAsia ? '🌞 亞洲白晝' : '🌙 亞洲夜晚'}`;
+        }
+        
+        // 初始化一次
+        updateSunDirection();
+        // 每分鐘更新一次光照方向 (同步現實時間)
+        setInterval(updateSunDirection, 60000);
+        // 同時每秒更新時間顯示，但不需頻繁移動光源 (每分鐘足夠)
+        
+        // 為了更流暢，可在動畫循環中每幀微調？不需要，光照方向每分鐘變化很小，但為了精確可以每10秒，但性能無影響
+        // 改為每10秒更新一次，讓晝夜過渡更平滑
+        setInterval(updateSunDirection, 10000);
+        
+        // --- 星空粒子系統 ---
+        const starGeometry = new THREE.BufferGeometry();
+        const starCount = 3000;
+        const starPositions = new Float32Array(starCount * 3);
+        for (let i = 0; i < starCount; i++) {
+            starPositions[i*3] = (Math.random() - 0.5) * 800;
+            starPositions[i*3+1] = (Math.random() - 0.5) * 500;
+            starPositions[i*3+2] = (Math.random() - 0.5) * 200 - 80;
+        }
+        starGeometry.setAttribute('position', new THREE.BufferAttribute(starPositions, 3));
+        const starMaterial = new THREE.PointsMaterial({ color: 0xffffff, size: 0.16, transparent: true, opacity: 0.8 });
+        const stars = new THREE.Points(starGeometry, starMaterial);
+        scene.add(stars);
+
+        // ========= 超高解析度地球紋理 =========
+        const earthRadius = 5;
+        const earthGeometry = new THREE.SphereGeometry(earthRadius, 256, 256);
+        
+        const highResMap = 'https://threejs.org/examples/textures/planets/earth_atmos_2048.jpg';
+        const highResSpecular = 'https://threejs.org/examples/textures/planets/earth_specular_2048.jpg';
+        const highResNormal = 'https://threejs.org/examples/textures/planets/earth_normal_2048.jpg';
+        const highResCloud = 'https://threejs.org/examples/textures/planets/earth_clouds_1024.png';
+        
+        const textureLoader = new THREE.TextureLoader();
+        const setTextureParams = (texture) => {
+            texture.anisotropy = 16;
+            texture.wrapS = THREE.RepeatWrapping;
+            texture.wrapT = THREE.ClampToEdgeWrapping;
+            texture.minFilter = THREE.LinearMipmapLinearFilter;
+            texture.magFilter = THREE.LinearFilter;
+        };
+        
+        const earthMap = textureLoader.load(highResMap);
+        const earthSpec = textureLoader.load(highResSpecular);
+        const earthNorm = textureLoader.load(highResNormal);
+        const cloudMap = textureLoader.load(highResCloud);
+        
+        setTextureParams(earthMap);
+        setTextureParams(earthSpec);
+        setTextureParams(earthNorm);
+        setTextureParams(cloudMap);
+        
+        const earthMaterial = new THREE.MeshPhongMaterial({
+            map: earthMap,
+            specularMap: earthSpec,
+            specular: new THREE.Color('grey'),
+            shininess: 8,
+            normalMap: earthNorm,
+            normalScale: new THREE.Vector2(1.2, 1.2)
+        });
+        
+        const earth = new THREE.Mesh(earthGeometry, earthMaterial);
+        scene.add(earth);
+        
+        // 雲層球體
+        const cloudGeometry = new THREE.SphereGeometry(earthRadius + 0.025, 256, 256);
+        const cloudMaterial = new THREE.MeshPhongMaterial({
+            map: cloudMap,
+            transparent: true,
+            opacity: 0.14,
+            blending: THREE.AdditiveBlending
+        });
+        const clouds = new THREE.Mesh(cloudGeometry, cloudMaterial);
+        scene.add(clouds);
+        
+        // 大氣層外光暈
+        const atmosMat = new THREE.MeshPhongMaterial({
+            color: 0x88ccff,
+            transparent: true,
+            opacity: 0.07,
+            side: THREE.BackSide
+        });
+        const atmosphere = new THREE.Mesh(new THREE.SphereGeometry(earthRadius + 0.048, 128, 128), atmosMat);
+        scene.add(atmosphere);
+        
+        // 載入提示
+        let loadedCount = 0;
+        const totalTextures = 4;
+        const loadingDiv = document.getElementById('loadingMsg');
+        function onTextureLoad() {
+            loadedCount++;
+            if (loadedCount >= totalTextures) {
+                if (loadingDiv) {
+                    loadingDiv.style.opacity = '0';
+                    setTimeout(() => { if(loadingDiv) loadingDiv.style.display = 'none'; }, 800);
+                }
+                console.log('高解析度紋理載入完成，即時晝夜光照啟動');
+            }
+        }
+        earthMap.addEventListener('load', onTextureLoad);
+        earthSpec.addEventListener('load', onTextureLoad);
+        earthNorm.addEventListener('load', onTextureLoad);
+        cloudMap.addEventListener('load', onTextureLoad);
+        setTimeout(() => {
+            if(loadingDiv && loadingDiv.style.display !== 'none') {
+                loadingDiv.style.opacity = '0';
+                setTimeout(() => { if(loadingDiv) loadingDiv.style.display = 'none'; }, 500);
+            }
+        }, 10000);
+        
+        // --- 軌道參數 (傾角30度) ---
+        const orbitRadiusVal = 5.32;
+        const inclination = 30 * Math.PI / 180;
+        const orbitPoints = [];
+        const segments = 240;
+        for (let i = 0; i <= segments; i++) {
+            const angle = (i / segments) * Math.PI * 2;
+            const x = orbitRadiusVal * Math.cos(angle);
+            const z = orbitRadiusVal * Math.sin(angle);
+            const y = 0;
+            const cosInc = Math.cos(inclination);
+            const sinInc = Math.sin(inclination);
+            const rotatedY = y * cosInc - z * sinInc;
+            const rotatedZ = y * sinInc + z * cosInc;
+            orbitPoints.push(new THREE.Vector3(x, rotatedY, rotatedZ));
+        }
+        const orbitGeometryLine = new THREE.BufferGeometry().setFromPoints(orbitPoints);
+        const orbitMaterial = new THREE.LineBasicMaterial({ color: 0x44ccff, transparent: true, opacity: 0.55 });
+        const orbitLine = new THREE.LineLoop(orbitGeometryLine, orbitMaterial);
+        scene.add(orbitLine);
+        
+        // 軌道粒子
+        const dotPositions = [];
+        for (let i = 0; i < 360; i += 8) {
+            const rad = i * Math.PI / 180;
+            const x = orbitRadiusVal * Math.cos(rad);
+            const z = orbitRadiusVal * Math.sin(rad);
+            const y = 0;
+            const cosInc = Math.cos(inclination);
+            const sinInc = Math.sin(inclination);
+            const rotatedY = y * cosInc - z * sinInc;
+            const rotatedZ = y * sinInc + z * cosInc;
+            dotPositions.push(x, rotatedY, rotatedZ);
+        }
+        const dotsGeo = new THREE.BufferGeometry();
+        dotsGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(dotPositions), 3));
+        const dotsMat = new THREE.PointsMaterial({ color: 0x66ddff, size: 0.05, transparent: true, blending: THREE.AdditiveBlending });
+        const orbitDots = new THREE.Points(dotsGeo, dotsMat);
+        scene.add(orbitDots);
+        
+        // --- 航天器模型 ---
+        const spacecraftGroup = new THREE.Group();
+        const coreMat = new THREE.MeshStandardMaterial({ color: 0xff6633, emissive: 0x441100, emissiveIntensity: 0.8, metalness: 0.9, roughness: 0.25 });
+        const core = new THREE.Mesh(new THREE.SphereGeometry(0.24, 48, 48), coreMat);
+        spacecraftGroup.add(core);
+        const ringMat = new THREE.MeshStandardMaterial({ color: 0xffaa55, emissive: 0x552200, metalness: 0.7 });
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.045, 48, 120), ringMat);
+        spacecraftGroup.add(ring);
+        const ring2Mat = new THREE.MeshStandardMaterial({ color: 0x44aaff, emissive: 0x004466 });
+        const ring2 = new THREE.Mesh(new THREE.TorusGeometry(0.54, 0.035, 48, 120), ring2Mat);
+        spacecraftGroup.add(ring2);
+        
+        // CSS2D 標籤
+        const div = document.createElement('div');
+        div.textContent = '🚀 GLOBUS-X7 航天器';
+        div.style.color = '#fff';
+        div.style.fontSize = '14px';
+        div.style.fontWeight = 'bold';
+        div.style.textShadow = '0 0 10px #00aaff';
+        div.style.background = 'rgba(0,0,0,0.7)';
+        div.style.padding = '3px 15px';
+        div.style.borderRadius = '30px';
+        div.style.border = '1px solid #0ff';
+        div.style.fontFamily = 'Orbitron, monospace';
+        div.style.backdropFilter = 'blur(8px)';
+        div.style.whiteSpace = 'nowrap';
+        const labelObj = new CSS2DObject(div);
+        labelObj.position.set(0, 0.68, 0);
+        spacecraftGroup.add(labelObj);
+        scene.add(spacecraftGroup);
+        
+        const spacecraftLight = new THREE.PointLight(0xff6633, 1.0, 18);
+        scene.add(spacecraftLight);
+        
+        // 地面標記點
+        const groundMarkerMat = new THREE.MeshStandardMaterial({ color: 0xffaa44, emissive: 0x442200, emissiveIntensity: 0.6 });
+        const groundMarker = new THREE.Mesh(new THREE.SphereGeometry(0.09, 24, 24), groundMarkerMat);
+        scene.add(groundMarker);
+        
+        // --- 動態數據更新 ---
+        let angle = 0;
+        const angularSpeed = 0.0058;
+        const longitudeElem = document.getElementById('longitude');
+        const latitudeElem = document.getElementById('latitude');
+        const altitudeElem = document.getElementById('altitude');
+        const speedElem = document.getElementById('speed');
+        const signalElem = document.getElementById('signal');
+        const utcTimeElem = document.getElementById('utcTime');
+        
+        const visualHeightDiff = orbitRadiusVal - earthRadius;
+        const realAltitudeKm = (visualHeightDiff * 6371 / 5).toFixed(0);
+        altitudeElem.innerText = `${realAltitudeKm} km`;
+        speedElem.innerText = `7.68 km/s`;
+        
+        function updateBeijingTime() {
+            const now = new Date();
+            const beijingTime = new Date(now.getTime() + (8 * 60 * 60 * 1000));
+            const formatted = beijingTime.toISOString().substr(11, 8);
+            utcTimeElem.innerText = formatted;
+        }
+        updateBeijingTime();
+        setInterval(updateBeijingTime, 1000);
+        
+        function getSpacecraftPosition(radAngle) {
+            const x = orbitRadiusVal * Math.cos(radAngle);
+            const z = orbitRadiusVal * Math.sin(radAngle);
+            const y = 0;
+            const cosInc = Math.cos(inclination);
+            const sinInc = Math.sin(inclination);
+            const rotatedY = y * cosInc - z * sinInc;
+            const rotatedZ = y * sinInc + z * cosInc;
+            return new THREE.Vector3(x, rotatedY, rotatedZ);
+        }
+        
+        function getLatLonFromVector(pos) {
+            const r = Math.sqrt(pos.x*pos.x + pos.y*pos.y + pos.z*pos.z);
+            const latRad = Math.asin(pos.y / r);
+            const lonRad = Math.atan2(pos.z, pos.x);
+            return { lat: latRad * 180 / Math.PI, lon: lonRad * 180 / Math.PI };
+        }
+        
+        function getGroundPosition(latDeg, lonDeg) {
+            const latRad = latDeg * Math.PI / 180;
+            const lonRad = lonDeg * Math.PI / 180;
+            const r = earthRadius + 0.05;
+            const x = r * Math.cos(latRad) * Math.cos(lonRad);
+            const y = r * Math.sin(latRad);
+            const z = r * Math.cos(latRad) * Math.sin(lonRad);
+            return new THREE.Vector3(x, y, z);
+        }
+        
+        let timeSignal = 0;
+        
+        function animate() {
+            requestAnimationFrame(animate);
+            angle += angularSpeed;
+            if (angle > Math.PI*2) angle -= Math.PI*2;
+            const newPos = getSpacecraftPosition(angle);
+            spacecraftGroup.position.copy(newPos);
+            spacecraftLight.position.copy(newPos);
+            
+            ring.rotation.z += 0.035;
+            ring2.rotation.x += 0.025;
+            ring2.rotation.y += 0.015;
+            
+            const { lat, lon } = getLatLonFromVector(newPos);
+            const lonDir = lon >= 0 ? 'E' : 'W';
+            const latDir = lat >= 0 ? 'N' : 'S';
+            longitudeElem.innerHTML = `${Math.abs(lon).toFixed(5)}° ${lonDir}`;
+            latitudeElem.innerHTML = `${Math.abs(lat).toFixed(5)}° ${latDir}`;
+            
+            const groundPos = getGroundPosition(lat, lon);
+            groundMarker.position.copy(groundPos);
+            
+            timeSignal += 0.018;
+            const signalVal = 97 + Math.sin(timeSignal) * 1.6;
+            signalElem.innerText = `${Math.min(99.8, Math.max(96.2, signalVal)).toFixed(1)}%`;
+            
+            clouds.rotation.y += 0.00065;
+            stars.rotation.y += 0.0002;
+            stars.rotation.x += 0.0001;
+            
+            const pulse = 0.5 + Math.sin(Date.now() * 0.0025) * 0.2;
+            orbitMaterial.opacity = 0.5 + pulse * 0.12;
+            dotsMat.size = 0.05 + pulse * 0.02;
+            
+            controls.update();
+            renderer.render(scene, camera);
+            labelRenderer.render(scene, camera);
+        }
+        
+        animate();
+        
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            labelRenderer.setSize(window.innerWidth, window.innerHeight);
+        });
+        
+        console.log('🌍 Globus 航天定位器 | 即時晝夜同步已啟用 | 光源每10秒更新真實時間');
+        
+        // 訊號條動態樣式
+        const style = document.createElement('style');
+        style.textContent = `
+            .signal-bar {
+                width: 34px;
+                height: 5px;
+                background: linear-gradient(90deg, #0f0, #0ff);
+                border-radius: 3px;
+                animation: signalPulse 1.2s infinite alternate;
+            }
+            @keyframes signalPulse {
+                0% { opacity: 0.5; width: 28px; }
+                100% { opacity: 1; width: 38px; }
+            }
+        `;
+        document.head.appendChild(style);
+    </script>
+</body>
+</html>
